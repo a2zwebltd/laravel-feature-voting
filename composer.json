@@ -1,0 +1,76 @@
+{
+    "$schema": "https://getcomposer.org/schema.json",
+    "name": "a2zwebltd/laravel-feature-voting",
+    "description": "A portable Laravel engine for feature requests, voting, and status updates — with optional Blade and Livewire UI layers.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "laravel",
+        "feature-voting",
+        "feedback",
+        "roadmap",
+        "feature-requests",
+        "product-feedback",
+        "voting"
+    ],
+    "homepage": "https://github.com/a2zwebltd/laravel-feature-voting",
+    "support": {
+        "issues": "https://github.com/a2zwebltd/laravel-feature-voting/issues",
+        "source": "https://github.com/a2zwebltd/laravel-feature-voting"
+    },
+    "authors": [
+        {
+            "name": "A2Z WEB",
+            "homepage": "https://a2zweb.co/"
+        },
+        {
+            "name": "Dawid Makowski",
+            "role": "Maintainer",
+            "homepage": "https://github.com/makowskid"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "laravel/framework": "^12.0|^13.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.25",
+        "livewire/livewire": "^3.0|^4.0",
+        "orchestra/testbench": "^10.6",
+        "pestphp/pest": "^3.0|^4.0",
+        "pestphp/pest-plugin-laravel": "^3.0|^4.0"
+    },
+    "suggest": {
+        "livewire/livewire": "Enables the reactive Livewire UI layer (Board, RequestShow, VoteButton components)."
+    },
+    "autoload": {
+        "psr-4": {
+            "A2ZWeb\\FeatureVoting\\": "src/",
+            "A2ZWeb\\FeatureVoting\\Database\\Factories\\": "database/factories/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "A2ZWeb\\FeatureVoting\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "A2ZWeb\\FeatureVoting\\ServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "scripts": {
+        "test": "vendor/bin/pest",
+        "lint": "vendor/bin/pint"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
+}

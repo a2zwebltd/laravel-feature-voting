@@ -1,0 +1,82 @@
+<?php
+
+namespace A2ZWeb\FeatureVoting\Livewire;
+
+use A2ZWeb\FeatureVoting\Enums\FeatureRequestStatus;
+use A2ZWeb\FeatureVoting\Models\FeatureRequest;
+use A2ZWeb\FeatureVoting\Services\FeatureVotingService;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+class RequestShow extends Component
+{
+    #[Locked]
+    public int $featureRequestId;
+
+    public string $commentBody = '';
+
+    public string $adminStatus = '';
+
+    public string $adminResponse = '';
+
+    public function mount(FeatureRequest $request): void
+    {
+        $this->featureRequestId = $request->id;
+        $this->adminStatus = $request->status->value;
+        $this->adminResponse = (string) $request->admin_response;
+    }
+
+    public function postComment(): void
+    {
+        $this->validate(['commentBody' => ['required', 'string', 'min:1', 'max:5000']]);
+
+        app(FeatureVotingService::class)->comment(
+            Auth::user(),
+            $this->featureRequest(),
+            $this->commentBody,
+        );
+
+        $this->reset('commentBody');
+    }
+
+    public function updateStatus(): void
+    {
+        $user = Auth::user();
+        $request = $this->featureRequest();
+
+        abort_unless($user && $user->can('changeStatus', $request), 403);
+
+        $this->validate([
+            'adminStatus' => ['required', 'string'],
+            'adminResponse' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        app(FeatureVotingService::class)->updateStatus(
+            $user,
+            $request,
+            FeatureRequestStatus::from($this->adminStatus),
+            $this->adminResponse ?: null,
+        );
+
+        session()->flash('status', 'Status updated.');
+    }
+
+    private function featureRequest(): FeatureRequest
+    {
+        return FeatureRequest::findOrFail($this->featureRequestId);
+    }
+
+    public function render()
+    {
+        $request = $this->featureRequest();
+        $user = Auth::user();
+
+        return view('feature-voting::livewire.request-show', [
+            'featureRequest' => $request,
+            'comments' => $request->comments()->with('user')->oldest()->get(),
+            'isAdmin' => $user ? app(FeatureVotingService::class)->isAdmin($user) : false,
+            'statuses' => FeatureRequestStatus::options(),
+        ]);
+    }
+}
