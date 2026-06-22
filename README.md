@@ -17,6 +17,18 @@ Three layers, each opt-in from the one below:
 
 ---
 
+## Screenshots
+
+| Board | Submit a request |
+| --- | --- |
+| ![Feature voting board](https://raw.githubusercontent.com/a2zwebltd/laravel-feature-voting/refs/heads/main/screenshots/main-page.png) | ![Request submitted](https://raw.githubusercontent.com/a2zwebltd/laravel-feature-voting/refs/heads/main/screenshots/submitted.png) |
+
+| Admin list | Status-change email |
+| --- | --- |
+| ![Requests list](https://raw.githubusercontent.com/a2zwebltd/laravel-feature-voting/refs/heads/main/screenshots/list.png) | ![Status update email](https://raw.githubusercontent.com/a2zwebltd/laravel-feature-voting/refs/heads/main/screenshots/email.png) |
+
+---
+
 ## Features
 
 - ✅ One-vote-per-user enforced at the **database level** (unique index).
