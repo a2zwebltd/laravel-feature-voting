@@ -3,6 +3,7 @@
 A portable Laravel engine for **feature requests, one-vote-per-user voting, and status updates** — with optional Blade and Livewire UI layers.
 
 [![Packagist Version](https://img.shields.io/packagist/v/a2zwebltd/laravel-feature-voting.svg)](https://packagist.org/packages/a2zwebltd/laravel-feature-voting)
+[![Downloads](https://img.shields.io/packagist/dt/a2zwebltd/laravel-feature-voting.svg)](https://packagist.org/packages/a2zwebltd/laravel-feature-voting)
 ![PHP](https://img.shields.io/badge/PHP-%5E8.2-blue)
 ![Laravel](https://img.shields.io/badge/Laravel-12%20%7C%2013-blue)
 
