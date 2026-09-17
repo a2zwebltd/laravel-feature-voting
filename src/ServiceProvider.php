@@ -6,7 +6,9 @@ use A2ZWeb\FeatureVoting\Events\FeatureRequestCreated;
 use A2ZWeb\FeatureVoting\Events\FeatureRequestStatusChanged;
 use A2ZWeb\FeatureVoting\Listeners\NotifyAdminOfNewRequest;
 use A2ZWeb\FeatureVoting\Listeners\NotifySubmitterOfStatusChange;
+use A2ZWeb\FeatureVoting\Livewire\Board;
 use A2ZWeb\FeatureVoting\Livewire\RequestShow;
+use A2ZWeb\FeatureVoting\Livewire\VoteButton;
 use A2ZWeb\FeatureVoting\Models\FeatureRequest;
 use A2ZWeb\FeatureVoting\Policies\FeatureRequestPolicy;
 use A2ZWeb\FeatureVoting\Services\FeatureVotingService;
@@ -109,9 +111,9 @@ class ServiceProvider extends BaseServiceProvider
         // Defer registration until after it boots so we don't fail in test containers where
         // Livewire's package is installed but its provider hasn't been loaded.
         $this->callAfterResolving('livewire', function ($livewire): void {
-            $livewire->component('feature-voting.board', \A2ZWeb\FeatureVoting\Livewire\Board::class);
+            $livewire->component('feature-voting.board', Board::class);
             $livewire->component('feature-voting.request-show', RequestShow::class);
-            $livewire->component('feature-voting.vote-button', \A2ZWeb\FeatureVoting\Livewire\VoteButton::class);
+            $livewire->component('feature-voting.vote-button', VoteButton::class);
         });
     }
 
