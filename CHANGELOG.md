@@ -2,6 +2,19 @@
 
 All notable changes to `a2zwebltd/laravel-feature-voting` will be documented in this file.
 
+## [1.1.0] - 2026-09-24
+
+### Added
+- `views.component` config: render the full pages inside a Blade component layout (`{{ $slot }}`), next to the existing `@extends` layout/section option.
+- Laravel Boost resources: a short guideline and the `feature-voting-integration` skill.
+
+### Fixed
+- `routes.admin_middleware` now applies to the admin-only routes (`admin.update`, `admin.destroy`), on top of `routes.middleware`. It was ignored before. The default is now `[]`; published configs that repeat the group middleware keep working (duplicates are dropped).
+- The config comment no longer suggests a component layout with section `slot`, which `@extends` could never fill.
+
+### Docs
+- Publish the migration once: each publish writes a new timestamped copy.
+
 ## [1.0.0] - Initial release
 
 ### Added

@@ -67,6 +67,8 @@ php artisan vendor:publish --tag=feature-voting-migrations
 php artisan migrate
 ```
 
+Publish the migration **once**. Each publish writes a new file stamped with the current time, so publishing again (or running `vendor:publish --all`) creates a duplicate `create_feature_voting_tables` migration that fails with "table already exists". If your app already has one, skip this tag when upgrading.
+
 Optionally publish the views if you want to restyle them:
 
 ```bash
@@ -86,10 +88,12 @@ php artisan vendor:publish --tag=feature-voting-views
     'enabled' => true,
     'prefix' => 'feature-requests',
     'middleware' => ['web', 'auth'],
+    'admin_middleware' => [],   // extra middleware for the admin-only routes
 ],
 'views' => [
     'layout' => 'feature-voting::layouts.default',  // point at your own layout
     'section' => 'content',
+    'component' => null,        // or a component layout, e.g. 'layouts.app'
 ],
 'livewire' => ['register' => true],
 ```
@@ -119,7 +123,9 @@ If no gate is registered, the package falls back to comparing `$user->email` to 
 
 ### Point the views at your own layout
 
-The shipped pages extend a layout you control. In your published `config/feature-voting.php`:
+The shipped pages render inside a layout you control. In your published `config/feature-voting.php`, pick the style your layout uses.
+
+A classic layout that `@yield`s a section:
 
 ```php
 'views' => [
@@ -127,6 +133,29 @@ The shipped pages extend a layout you control. In your published `config/feature
     'section' => 'content',       // the @yield name inside it
 ],
 ```
+
+A Blade component layout that renders `{{ $slot }}` (e.g. `<x-layouts.app>`):
+
+```php
+'views' => [
+    'component' => 'layouts.app', // the name after "x-"
+],
+```
+
+When `component` is set, `layout` and `section` are ignored. If you published `index.blade.php` / `show.blade.php` before v1.1, update their `@extends(...)` line from the package views, or set `'layout' => 'feature-voting::layouts.component'` alongside `component`.
+
+### Extra middleware for admin routes
+
+`routes.middleware` wraps every route. `routes.admin_middleware` is added on top for the two admin-only routes (`PATCH {slug}/admin`, `DELETE {slug}`):
+
+```php
+'routes' => [
+    'middleware' => ['web', 'auth'],
+    'admin_middleware' => ['can:manage-feature-requests'],
+],
+```
+
+The policy still checks the admin Gate, so this is an extra layer, not a replacement.
 
 ---
 
@@ -208,6 +237,20 @@ If you want to wire your own routes:
 ```
 
 Then use the service directly and/or mount the Blade components into your own controllers.
+
+---
+
+## AI agents (Laravel Boost)
+
+This package ships a [Laravel Boost](https://github.com/laravel/boost) guideline and a `feature-voting-integration` skill (admin Gate, layouts, events, custom routes, view overrides). Boost 2 or newer is required. In your app:
+
+```bash
+composer require laravel/boost --dev
+php artisan boost:install          # first time
+php artisan boost:update --discover # already installed
+```
+
+Select `a2zwebltd/laravel-feature-voting` when asked. Boost only scans packages your app requires directly in `composer.json`.
 
 ---
 
