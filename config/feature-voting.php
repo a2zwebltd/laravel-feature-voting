@@ -31,13 +31,19 @@ return [
     |--------------------------------------------------------------------------
     |
     | Set `enabled` to false to skip route registration and wire your own.
+    |
+    | `middleware` wraps every package route. `admin_middleware` is added on
+    | top of it for the admin-only routes (PATCH {slug}/admin and DELETE
+    | {slug}), e.g. ['can:manage-feature-requests'] or your own 'admin'
+    | alias. The policy still checks the admin Gate either way; duplicates
+    | of `middleware` are ignored.
     */
     'routes' => [
         'enabled' => env('FEATURE_VOTING_ROUTES', true),
         'prefix' => 'feature-requests',
         'name_prefix' => 'feature-voting.',
         'middleware' => ['web', 'auth'],
-        'admin_middleware' => ['web', 'auth'],
+        'admin_middleware' => [],
     ],
 
     /*
@@ -45,14 +51,19 @@ return [
     | Views
     |--------------------------------------------------------------------------
     |
-    | The package's full-page views extend the layout defined here and yield
-    | into the named section. Point this at your own layout for seamless
-    | integration (e.g. 'layouts.app' with section 'content', or a Livewire
-    | layout component such as 'components.layouts.app' with slot 'slot').
+    | The full-page views (index, show) support two kinds of host layout:
+    |
+    | - A classic `@extends` layout: set `layout` to its view name (e.g.
+    |   'layouts.app') and `section` to the name it `@yield`s (e.g. 'content').
+    | - A Blade component layout that renders `{{ $slot }}`: set `component`
+    |   to the component name as used after `x-` (e.g. 'layouts.app' for
+    |   <x-layouts.app>). When `component` is set, `layout` and `section`
+    |   are ignored.
     */
     'views' => [
         'layout' => 'feature-voting::layouts.default',
         'section' => 'content',
+        'component' => null,
     ],
 
     /*

@@ -1,4 +1,4 @@
-@extends(config('feature-voting.views.layout'))
+@extends(config('feature-voting.views.component') ? 'feature-voting::layouts.component' : config('feature-voting.views.layout'))
 
 @section(config('feature-voting.views.section'))
     <div class="space-y-6">

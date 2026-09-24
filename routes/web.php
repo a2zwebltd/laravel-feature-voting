@@ -10,5 +10,7 @@ Route::get('/{featureRequest:slug}', [FeatureRequestController::class, 'show'])-
 Route::post('/{featureRequest:slug}/vote', [FeatureRequestController::class, 'vote'])->name('vote');
 Route::post('/{featureRequest:slug}/comments', [FeatureRequestController::class, 'comment'])->name('comment');
 
-Route::patch('/{featureRequest:slug}/admin', [AdminFeatureRequestController::class, 'update'])->name('admin.update');
-Route::delete('/{featureRequest:slug}', [AdminFeatureRequestController::class, 'destroy'])->name('admin.destroy');
+Route::middleware(config('feature-voting.routes.admin_middleware', []))->group(function (): void {
+    Route::patch('/{featureRequest:slug}/admin', [AdminFeatureRequestController::class, 'update'])->name('admin.update');
+    Route::delete('/{featureRequest:slug}', [AdminFeatureRequestController::class, 'destroy'])->name('admin.destroy');
+});

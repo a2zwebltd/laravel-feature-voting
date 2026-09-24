@@ -50,6 +50,8 @@ class ServiceProvider extends BaseServiceProvider
             __DIR__.'/../config/feature-voting.php' => config_path('feature-voting.php'),
         ], 'feature-voting-config');
 
+        // Publish once: the target file gets the current timestamp, so publishing
+        // again (or `vendor:publish --all`) creates a duplicate migration.
         $this->publishes([
             __DIR__.'/../database/migrations/2026_04_22_000000_create_feature_voting_tables.php.stub' => database_path('migrations/'.date('Y_m_d_His').'_create_feature_voting_tables.php'),
         ], 'feature-voting-migrations');
