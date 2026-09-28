@@ -29,11 +29,16 @@ class RequestShow extends Component
 
     public function postComment(): void
     {
+        $user = Auth::user();
+        $request = $this->featureRequest();
+
+        abort_unless($user && $user->can('comment', $request), 403);
+
         $this->validate(['commentBody' => ['required', 'string', 'min:1', 'max:5000']]);
 
         app(FeatureVotingService::class)->comment(
-            Auth::user(),
-            $this->featureRequest(),
+            $user,
+            $request,
             $this->commentBody,
         );
 
@@ -59,12 +64,31 @@ class RequestShow extends Component
             $this->adminResponse ?: null,
         );
 
-        session()->flash('status', 'Status updated.');
+        session()->flash('status', __('Status updated.'));
     }
 
+    public function publish(): void
+    {
+        $user = Auth::user();
+        $request = $this->featureRequest();
+
+        abort_unless($user && $user->can('publish', $request), 403);
+
+        app(FeatureVotingService::class)->publish($request);
+
+        session()->flash('status', __('Request approved. Everyone can see it now.'));
+    }
+
+    /**
+     * 404 for a pending request the current user may not see (moderation).
+     */
     private function featureRequest(): FeatureRequest
     {
-        return FeatureRequest::findOrFail($this->featureRequestId);
+        $request = FeatureRequest::findOrFail($this->featureRequestId);
+
+        abort_unless($request->isVisibleTo(Auth::user()), 404);
+
+        return $request;
     }
 
     public function render()
@@ -76,6 +100,7 @@ class RequestShow extends Component
             'featureRequest' => $request,
             'comments' => $request->comments()->with('user')->oldest()->get(),
             'isAdmin' => $user ? app(FeatureVotingService::class)->isAdmin($user) : false,
+            'canComment' => $user !== null && $user->can('comment', $request),
             'statuses' => FeatureRequestStatus::options(),
         ]);
     }

@@ -22,6 +22,7 @@ return new class extends Migration
             $table->text('admin_response')->nullable();
             $table->timestamp('admin_responded_at')->nullable();
             $table->json('metadata')->nullable();
+            $table->timestamp('published_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
 

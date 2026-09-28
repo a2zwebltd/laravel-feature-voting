@@ -30,6 +30,7 @@ class NotifySubmitterOfStatusChange
             $mail->onQueue($queue);
         }
 
-        Mail::to($submitter->email)->send($mail);
+        // The model, not its address: Mail honours HasLocalePreference on it.
+        Mail::to($submitter)->send($mail);
     }
 }

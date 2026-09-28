@@ -17,12 +17,19 @@ class VoteButton extends Component
 
     public bool $hasVoted = false;
 
+    /**
+     * Display only; toggle() authorizes again on the server.
+     */
+    #[Locked]
+    public bool $canVote = false;
+
     public function mount(FeatureRequest $request): void
     {
         $this->featureRequestId = $request->id;
         $this->votes = $request->votes_count;
 
         if ($user = Auth::user()) {
+            $this->canVote = $user->can('vote', $request);
             $this->hasVoted = app(FeatureVotingService::class)->userHasVoted($user, $request);
         }
     }
@@ -36,6 +43,10 @@ class VoteButton extends Component
         }
 
         $request = FeatureRequest::findOrFail($this->featureRequestId);
+
+        abort_unless($request->isVisibleTo($user), 404);
+        abort_unless($user->can('vote', $request), 403);
+
         $voted = app(FeatureVotingService::class)->toggleVote($user, $request);
 
         $this->hasVoted = $voted;

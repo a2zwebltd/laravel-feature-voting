@@ -7,6 +7,7 @@ use A2ZWeb\FeatureVoting\Tests\User;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\DynamicComponent;
 
 beforeEach(function () {
     Route::middlewareGroup('web', []);
@@ -20,6 +21,19 @@ function reloadFeatureVotingRoutes(): void
     (fn () => $this->registerRoutes())->call(app()->getProvider(ServiceProvider::class));
 
     app('router')->getRoutes()->refreshNameLookups();
+}
+
+/**
+ * <x-dynamic-component> keeps its tag compiler in a static, built from the first app's
+ * Blade compiler. A host registers its namespaces at boot in every app, so it never
+ * notices; this test registers `layouts` mid-test, so it drops the stale compiler.
+ */
+function forgetDynamicComponentCompiler(): void
+{
+    (function (): void {
+        static::$compiler = null;
+        static::$componentClasses = [];
+    })->bindTo(null, DynamicComponent::class)();
 }
 
 it('renders the pages inside an @extends layout by default', function () {
@@ -48,6 +62,26 @@ it('renders the pages inside a component layout when views.component is set', fu
         ->assertOk()
         ->assertSee('<main data-layout="fv-component">', false)
         ->assertSee('Component layout works');
+});
+
+it('renders the pages inside a namespaced anonymous component layout such as layouts::app', function () {
+    Blade::anonymousComponentPath(__DIR__.'/../fixtures/layouts', 'layouts');
+    forgetDynamicComponentCompiler();
+    config()->set('feature-voting.views.component', 'layouts::app');
+
+    $request = FeatureRequest::factory()->create(['title' => 'Namespaced layout works']);
+
+    $this->actingAs($this->user)
+        ->get('/feature-requests')
+        ->assertOk()
+        ->assertSee('<section data-layout="fv-namespaced">', false)
+        ->assertSee('Namespaced layout works')
+        ->assertDontSee('cdn.tailwindcss.com', false);
+
+    $this->actingAs($this->user)
+        ->get("/feature-requests/{$request->slug}")
+        ->assertOk()
+        ->assertSee('<section data-layout="fv-namespaced">', false);
 });
 
 it('applies admin_middleware to the admin-only routes only', function () {

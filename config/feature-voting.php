@@ -27,14 +27,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Moderation
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, a new request stays private (published_at = null) until an
+    | admin approves it. Until then only its author and the admins see it, and
+    | nobody but an admin can vote on it or comment on it.
+    |
+    | Requires the `published_at` column: fresh installs get it from the main
+    | migration; hosts that published it before v1.2 run once
+    | `php artisan vendor:publish --tag=feature-voting-moderation-migration`.
+    | With moderation off, the package never reads the column.
+    */
+    'moderation' => [
+        'enabled' => env('FEATURE_VOTING_MODERATION', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | HTTP Routes
     |--------------------------------------------------------------------------
     |
     | Set `enabled` to false to skip route registration and wire your own.
     |
     | `middleware` wraps every package route. `admin_middleware` is added on
-    | top of it for the admin-only routes (PATCH {slug}/admin and DELETE
-    | {slug}), e.g. ['can:manage-feature-requests'] or your own 'admin'
+    | top of it for the admin-only routes (PATCH {slug}/admin, POST
+    | {slug}/admin/publish and DELETE {slug}), e.g. ['can:manage-feature-requests'] or your own 'admin'
     | alias. The policy still checks the admin Gate either way; duplicates
     | of `middleware` are ignored.
     */
@@ -95,6 +113,7 @@ return [
     'notifications' => [
         'notify_admin_on_new_request' => true,
         'notify_submitter_on_status_change' => true,
+        'notify_submitter_on_publish' => true,
     ],
 
     /*

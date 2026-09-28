@@ -36,7 +36,7 @@ class Board extends Component
     {
         $this->validate();
 
-        app(FeatureVotingService::class)->submit(
+        $featureRequest = app(FeatureVotingService::class)->submit(
             Auth::user(),
             $this->title,
             $this->description,
@@ -44,12 +44,14 @@ class Board extends Component
 
         $this->reset(['title', 'description']);
         $this->resetPage();
-        session()->flash('status', 'Feature request submitted.');
+        session()->flash('status', $featureRequest->isPendingApproval()
+            ? __('Thanks! Your request is waiting for approval. Only you can see it until an admin approves it.')
+            : __('Feature request submitted.'));
     }
 
     public function render()
     {
-        $query = FeatureRequest::query();
+        $query = FeatureRequest::query()->visibleTo(Auth::user());
         $query = $this->sort === 'new' ? $query->newest() : $query->top();
         $perPage = config('feature-voting.pagination.per_page', 15);
 

@@ -14,12 +14,22 @@ class NewFeatureRequestMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public FeatureRequest $featureRequest) {}
+    /**
+     * Whether the request waited for approval when it was submitted (moderation on).
+     */
+    public bool $awaitingApproval;
+
+    public function __construct(public FeatureRequest $featureRequest, ?bool $awaitingApproval = null)
+    {
+        $this->awaitingApproval = $awaitingApproval ?? $featureRequest->isPendingApproval();
+    }
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'New feature request: '.$this->featureRequest->title,
+            subject: $this->awaitingApproval
+                ? __('New feature request awaiting approval: :title', ['title' => $this->featureRequest->title])
+                : __('New feature request: :title', ['title' => $this->featureRequest->title]),
         );
     }
 
@@ -29,6 +39,7 @@ class NewFeatureRequestMail extends Mailable implements ShouldQueue
             markdown: 'feature-voting::mail.new-request',
             with: [
                 'featureRequest' => $this->featureRequest,
+                'awaitingApproval' => $this->awaitingApproval,
             ],
         );
     }

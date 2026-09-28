@@ -1,0 +1,6 @@
+{
+    "Your feature request is now :status": "Twoja propozycja ma teraz status: :status",
+    "Your feature request is now public: :title": "Twoja propozycja jest już publiczna: :title",
+    "Planned": "Zaplanowane",
+    ":count vote|:count votes": ":count głos|:count głosy|:count głosów"
+}

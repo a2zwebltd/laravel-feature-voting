@@ -10,14 +10,17 @@ enum FeatureRequestStatus: string
     case Completed = 'completed';
     case Declined = 'declined';
 
+    /**
+     * Translated through the host's lang/*.json (key = the English label).
+     */
     public function label(): string
     {
         return match ($this) {
-            self::UnderReview => 'Under Review',
-            self::Planned => 'Planned',
-            self::InProgress => 'In Progress',
-            self::Completed => 'Completed',
-            self::Declined => 'Declined',
+            self::UnderReview => __('Under Review'),
+            self::Planned => __('Planned'),
+            self::InProgress => __('In Progress'),
+            self::Completed => __('Completed'),
+            self::Declined => __('Declined'),
         };
     }
 

@@ -1,0 +1,43 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Adds `published_at` (moderation, v1.2) to a feature_requests table created
+ * by the pre-1.2 migration, and publishes every existing request so the board
+ * stays as it was. Safe to run on a fresh install: the create migration
+ * already has the column, and then this one does nothing.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        $table = config('feature-voting.tables.prefix', '').'feature_requests';
+
+        if (! Schema::hasTable($table) || Schema::hasColumn($table, 'published_at')) {
+            return;
+        }
+
+        Schema::table($table, function (Blueprint $table) {
+            $table->timestamp('published_at')->nullable()->after('metadata');
+        });
+
+        DB::table($table)
+            ->whereNull('published_at')
+            ->update(['published_at' => DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)')]);
+    }
+
+    public function down(): void
+    {
+        $table = config('feature-voting.tables.prefix', '').'feature_requests';
+
+        if (Schema::hasTable($table) && Schema::hasColumn($table, 'published_at')) {
+            Schema::table($table, function (Blueprint $table) {
+                $table->dropColumn('published_at');
+            });
+        }
+    }
+};

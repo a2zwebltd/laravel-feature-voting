@@ -24,6 +24,19 @@ class FeatureRequestFactory extends Factory
         ];
     }
 
+    public function published(): self
+    {
+        return $this->state(['published_at' => now()]);
+    }
+
+    /**
+     * Waiting for moderation (only meaningful with moderation.enabled on).
+     */
+    public function pending(): self
+    {
+        return $this->state(['published_at' => null]);
+    }
+
     public function withStatus(FeatureRequestStatus $status): self
     {
         return $this->state(['status' => $status]);

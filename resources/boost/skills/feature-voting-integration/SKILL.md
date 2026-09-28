@@ -1,6 +1,6 @@
 ---
 name: feature-voting-integration
-description: Integrate and extend a2zwebltd/laravel-feature-voting (feature request board with voting, comments and status updates). Use when touching FeatureVotingService, the FeatureRequest/FeatureRequestVote/FeatureRequestComment models, config/feature-voting.php, the manage-feature-requests Gate, the feature-voting.* routes or views, or listeners for the FeatureRequestCreated/Voted/Commented/StatusChanged events.
+description: Integrate and extend a2zwebltd/laravel-feature-voting (feature request board with voting, comments and status updates). Use when touching FeatureVotingService, the FeatureRequest/FeatureRequestVote/FeatureRequestComment models, config/feature-voting.php, the manage-feature-requests Gate, the feature-voting.* routes or views, listeners for the FeatureRequestCreated/Voted/Commented/StatusChanged/Published events, moderation (published_at, approving requests), or translating the board and its mails.
 ---
 
 # Feature Voting integration
@@ -12,6 +12,8 @@ description: Integrate and extend a2zwebltd/laravel-feature-voting (feature requ
 - Writing code that creates requests, votes, comments or changes status.
 - Reacting to package events (Slack pings, comment notifications).
 - Adding host routes next to the package routes, overriding views, styling with Tailwind.
+- Turning on moderation or approving requests (`published_at`, `publish()`).
+- Translating the board and mails into the host's languages.
 
 ## Install / wiring checklist
 
@@ -19,10 +21,12 @@ description: Integrate and extend a2zwebltd/laravel-feature-voting (feature requ
 2. `php artisan vendor:publish --tag=feature-voting-config`
 3. Publish the migration **once**: `php artisan vendor:publish --tag=feature-voting-migrations`, then `php artisan migrate`.
    The stub is copied as `database/migrations/<now>_create_feature_voting_tables.php` with the current timestamp, so every re-publish (including `vendor:publish --all` or `--provider`) adds a second copy that fails with "table already exists". If the host already has a `*_create_feature_voting_tables.php`, never publish this tag again. The package does not `loadMigrationsFrom()`.
-4. Define the admin Gate in `AppServiceProvider::boot()` and/or set `FEATURE_VOTING_ADMIN_EMAIL` (see below).
-5. Point the pages at the host layout (`views.layout`/`views.section` or `views.component`).
-6. If the host builds Tailwind from sources, add an `@source` for the package views (see Recipes).
-7. Optional: `use A2ZWeb\FeatureVoting\Traits\HasFeatureVoting;` on the User model.
+4. Upgrading a host that published the migration before v1.2: publish the separate moderation migration once, `php artisan vendor:publish --tag=feature-voting-moderation-migration`, then migrate. It adds `published_at` (only if missing) and backfills it from `created_at`, so existing requests stay public. Fresh installs already get the column from step 3; publishing this tag there too is harmless.
+5. Define the admin Gate in `AppServiceProvider::boot()` and/or set `FEATURE_VOTING_ADMIN_EMAIL` (see below).
+6. Point the pages at the host layout (`views.layout`/`views.section` or `views.component`).
+7. If the host builds Tailwind from sources, add an `@source` for the package views (see Recipes).
+8. Optional: moderation (`FEATURE_VOTING_MODERATION=true`) and host translations in `lang/*.json` (see Recipes).
+9. Optional: `use A2ZWeb\FeatureVoting\Traits\HasFeatureVoting;` on the User model.
 
 ## API & config reference
 
@@ -52,16 +56,18 @@ Gate::define('manage-feature-requests', fn (User $user): bool => $user->isAdmin(
 | `admin_email` | `env('FEATURE_VOTING_ADMIN_EMAIL')` | fallback admin + new-request mail recipient |
 | `routes.enabled` | `env('FEATURE_VOTING_ROUTES', true)` | false = register your own routes |
 | `routes.prefix` | `'feature-requests'` | URL prefix |
-| `routes.name_prefix` | `'feature-voting.'` | route names: `index`, `store`, `show`, `vote`, `comment`, `admin.update`, `admin.destroy` |
+| `routes.name_prefix` | `'feature-voting.'` | route names: `index`, `store`, `show`, `vote`, `comment`, `admin.update`, `admin.publish`, `admin.destroy` |
 | `routes.middleware` | `['web', 'auth']` | wraps every package route |
-| `routes.admin_middleware` | `[]` | added on top of `middleware` for `admin.update` and `admin.destroy` only (since v1.1) |
+| `routes.admin_middleware` | `[]` | added on top of `middleware` for `admin.update`, `admin.publish` and `admin.destroy` only (since v1.1) |
 | `views.layout` / `views.section` | `'feature-voting::layouts.default'` / `'content'` | `@extends` layout + the section it `@yield`s |
-| `views.component` | `null` | component layout name (since v1.1); when set, `layout`/`section` are ignored |
+| `views.component` | `null` | component layout name (since v1.1), e.g. `layouts.app` or a namespaced `layouts::app`; when set, `layout`/`section` are ignored |
+| `moderation.enabled` | `env('FEATURE_VOTING_MODERATION', false)` | since v1.2; new requests wait for admin approval |
 | `livewire.register` | `true` | registers Livewire components only if Livewire is installed |
 | `tables.prefix` | `''` | prefix for the three tables (used by models and the migration) |
 | `queue` | `env('FEATURE_VOTING_QUEUE')` | queue name for the package mailables |
 | `notifications.notify_admin_on_new_request` | `true` | |
 | `notifications.notify_submitter_on_status_change` | `true` | |
+| `notifications.notify_submitter_on_publish` | `true` | since v1.2; mail on approval |
 | `pagination.per_page` | `15` | |
 
 ### Layout options
@@ -87,14 +93,15 @@ toggleVote(Authenticatable $user, FeatureRequest $request): bool   // true = add
 userHasVoted(Authenticatable $user, FeatureRequest $request): bool
 comment(Authenticatable $user, FeatureRequest $request, string $body): FeatureRequestComment
 updateStatus(Authenticatable $admin, FeatureRequest $request, FeatureRequestStatus $status, ?string $response = null): void
+publish(FeatureRequest $request): FeatureRequest   // since v1.2; approve a pending request
 isAdmin(Authenticatable $user): bool
 ```
 
-Always write through the service. `votes_count` and `comments_count` on `feature_requests` are denormalized counters that only the service maintains (`toggleVote` locks the vote row and increments/decrements, `comment` increments), and the events are dispatched only there. `FeatureRequestVote::create()` or `FeatureRequestComment::create()` from host code leaves the counters wrong and fires no events. `comment()` sets `is_admin_response` from `isAdmin()`. `updateStatus()` does not authorize; check `$user->can('changeStatus', $request)` first. It fires `FeatureRequestStatusChanged` only when the status actually changes.
+Always write through the service. `votes_count` and `comments_count` on `feature_requests` are denormalized counters that only the service maintains (`toggleVote` locks the vote row and increments/decrements, `comment` increments), and the events are dispatched only there. `FeatureRequestVote::create()` or `FeatureRequestComment::create()` from host code leaves the counters wrong and fires no events. `comment()` sets `is_admin_response` from `isAdmin()`. `updateStatus()` does not authorize; check `$user->can('changeStatus', $request)` first. It fires `FeatureRequestStatusChanged` only when the status actually changes. `publish()` does not authorize either (check `can('publish', $request)`); it sets `published_at` and fires `FeatureRequestPublished` only if the request was pending.
 
 Status enum `A2ZWeb\FeatureVoting\Enums\FeatureRequestStatus`: `UnderReview` (`under_review`), `Planned`, `InProgress`, `Completed`, `Declined`; helpers `label()`, `color()` (Tailwind colour token), `isOpen()`, `options()`.
 
-Model scopes on `FeatureRequest`: `top()`, `newest()`, `withStatus(FeatureRequestStatus|string)`. Route key is `slug`. `FeatureRequest` and `FeatureRequestComment` use soft deletes.
+Model scopes on `FeatureRequest`: `top()`, `newest()`, `withStatus(FeatureRequestStatus|string)`, `published()`, `visibleTo(?Authenticatable $user)`. The last two are no-ops while moderation is off. Helpers: `isPublished()` (always true with moderation off), `isPendingApproval()`, `isVisibleTo($user)`, `isOwnedBy($user)`, static `moderationEnabled()`. Policy abilities: `view` (= `isVisibleTo`), `vote` and `comment` (published, or admin), `publish` (admin). Route key is `slug`. `FeatureRequest` and `FeatureRequestComment` use soft deletes.
 
 ### Events (`A2ZWeb\FeatureVoting\Events\*`)
 
@@ -104,10 +111,49 @@ Model scopes on `FeatureRequest`: `top()`, `newest()`, `withStatus(FeatureReques
 | `FeatureRequestVoted` | `FeatureRequest $featureRequest`, `Authenticatable $user`, `bool $voted` |
 | `FeatureRequestCommented` | `FeatureRequestComment $comment` |
 | `FeatureRequestStatusChanged` | `FeatureRequest $featureRequest`, `FeatureRequestStatus $previousStatus`, `FeatureRequestStatus $currentStatus` |
+| `FeatureRequestPublished` | `FeatureRequest $featureRequest` (since v1.2) |
 
-Built-in listeners: `NotifyAdminOfNewRequest` (Created) and `NotifySubmitterOfStatusChange` (StatusChanged). Nothing listens to Voted or Commented: comment notifications are the host's job.
+Built-in listeners: `NotifyAdminOfNewRequest` (Created), `NotifySubmitterOfStatusChange` (StatusChanged) and `NotifySubmitterOfPublish` (Published). Nothing listens to Voted or Commented: comment notifications are the host's job.
 
 ## Recipes
+
+### Moderation for a board shared by many customers
+
+```dotenv
+FEATURE_VOTING_MODERATION=true
+FEATURE_VOTING_ADMIN_EMAIL=product@example.com
+```
+
+1. Make sure `feature_requests.published_at` exists (install step 4). With moderation on and no column, `submit()` throws a `LogicException` naming the tag to publish.
+2. New requests get `published_at = null`. The author sees them marked "Waiting for approval — only you can see it"; other users get a 404 on the page, vote and comment routes. Admins see everything, with Approve on the card and in the admin panel.
+3. The admin mail says the request awaits approval and links to it. Approve from the UI, or in code:
+
+```php
+use A2ZWeb\FeatureVoting\Services\FeatureVotingService;
+
+abort_unless($admin->can('publish', $featureRequest), 403);
+app(FeatureVotingService::class)->publish($featureRequest); // emails the submitter
+```
+
+Rejecting is deleting: `DELETE route('feature-voting.admin.destroy', $request)` (admin panel button).
+Any host query that lists requests (dashboards, widgets, sitemaps, API) must use `FeatureRequest::query()->visibleTo($user)` or `->published()`. A bare `FeatureRequest::query()` includes pending requests.
+
+### Translating the board and mails
+
+No lang files ship. Keys are the English strings, so the host adds them to `lang/<locale>.json`:
+
+```json
+{
+    "Feature Requests": "Funktionswünsche",
+    "Waiting for approval — only you can see it": "Wartet auf Freigabe – nur Sie sehen ihn",
+    "Under Review": "In Prüfung",
+    "Your feature request is now :status": "Ihr Wunsch hat jetzt den Status :status",
+    ":count vote|:count votes": ":count Stimme|:count Stimmen",
+    ":count comment|:count comments": ":count Kommentar|:count Kommentare"
+}
+```
+
+Find every key with `grep -rhoE "(__|trans_choice)\('[^']+'" vendor/a2zwebltd/laravel-feature-voting/{resources,src}`. Status labels come from `FeatureRequestStatus::label()` (translated), mail subjects use `:title`/`:status` placeholders. Mails to submitters go to the user model, so a User implementing `HasLocalePreference` (e.g. returning `$this->locale`) gets them in their language. The new-request mail goes to the `admin_email` string in the app locale.
 
 ### Email the admin on every new comment (brandgeo pattern)
 
@@ -212,6 +258,11 @@ Published overrides under `resources/views/vendor/feature-voting` are covered by
 - `updateStatus()` has no authorization inside; the controller and Livewire component check `changeStatus` before calling it.
 - Keep `routes.name_prefix` at `feature-voting.`: the package controllers and views call `route('feature-voting.…')` by that literal name.
 - `admin_middleware` only adds middleware; the policy still decides who is admin.
+- Two migration tags: `feature-voting-migrations` (create tables, publish once ever) and `feature-voting-moderation-migration` (v1.2 column, idempotent). Upgrading hosts need only the second.
+- With moderation on, a bare `FeatureRequest::query()` leaks pending requests; use `visibleTo($user)`/`published()`. The package pages, components and Livewire already do.
+- With moderation on, even the author cannot vote on or comment on their own pending request; only admins can.
+- Published view overrides from before v1.2 keep hard-coded English and have no moderation markers or Approve button; re-copy them.
+- `x-dynamic-component` (used for `views.component`) caches its tag compiler in a static. Register component namespaces (`Blade::anonymousComponentPath(..., 'layouts')`) in a service provider's `boot()`, not mid-request or mid-test.
 
 ## Testing
 
@@ -238,4 +289,6 @@ it('notifies on comments', function () {
 });
 ```
 
-For the admin path define the Gate in the test (`Gate::define('manage-feature-requests', fn ($u) => true)`) or set `config(['feature-voting.admin_email' => $admin->email])`. Use `Mail::fake()` to assert the package mailables (`NewFeatureRequestMail`, `FeatureRequestStatusChangedMail`).
+For the admin path define the Gate in the test (`Gate::define('manage-feature-requests', fn ($u) => true)`) or set `config(['feature-voting.admin_email' => $admin->email])`. Use `Mail::fake()` to assert the package mailables (`NewFeatureRequestMail`, `FeatureRequestStatusChangedMail`, `FeatureRequestPublishedMail`; the last two carry `$mail->locale` from `HasLocalePreference`).
+
+For moderation, `config(['feature-voting.moderation.enabled' => true])` and build requests with `FeatureRequest::factory()->pending()` or `->published()`. Without a state, the factory follows the config (pending when moderation is on).

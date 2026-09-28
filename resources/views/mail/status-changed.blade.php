@@ -1,7 +1,7 @@
 <x-mail::message>
-# Update on your feature request
+# {{ __('Update on your feature request') }}
 
-Your request **{{ $featureRequest->title }}** is now **{{ $currentStatus->label() }}**.
+{!! __('Your request **:title** is now **:status**.', ['title' => e($featureRequest->title), 'status' => e($currentStatus->label())]) !!}
 
 @if($featureRequest->admin_response)
 <x-mail::panel>
@@ -9,8 +9,8 @@ Your request **{{ $featureRequest->title }}** is now **{{ $currentStatus->label(
 </x-mail::panel>
 @endif
 
-Previous status: {{ $previousStatus->label() }}
+{{ __('Previous status: :status', ['status' => $previousStatus->label()]) }}
 
-Thanks for the feedback!<br>
+{{ __('Thanks for the feedback!') }}<br>
 {{ config('app.name') }}
 </x-mail::message>

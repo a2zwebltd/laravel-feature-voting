@@ -2,6 +2,26 @@
 
 All notable changes to `a2zwebltd/laravel-feature-voting` will be documented in this file.
 
+## [1.2.0] - 2026-09-28
+
+### Added
+- Moderation, off by default (`moderation.enabled`, env `FEATURE_VOTING_MODERATION`). When on, a new request stays private (`published_at = null`) until an admin approves it: the author sees it marked "Waiting for approval — only you can see it", other users get a 404, admins see everything with an Approve button, and only admins can vote or comment on it.
+- `FeatureVotingService::publish(FeatureRequest $request)`, the `FeatureRequestPublished` event, the `admin.publish` route (`POST {slug}/admin/publish`, behind `admin_middleware`) and the `publish` policy ability.
+- Submitter email on approval (`FeatureRequestPublishedMail`), toggled by `notifications.notify_submitter_on_publish` (default `true`).
+- The admin mail for a new request says it awaits approval when moderation is on, and links to the request.
+- `published_at` column: in the create migration for fresh installs, plus a separate idempotent migration for existing installs, published with `--tag=feature-voting-moderation-migration`. It backfills `published_at = created_at`.
+- `FeatureRequest` helpers: `isPublished()`, `isPendingApproval()`, `isVisibleTo()`, `isOwnedBy()`, scopes `published()` and `visibleTo($user)`. Factory states `published()` and `pending()`.
+- A Delete request button in the admin panel (the route already existed).
+
+### Changed
+- Every user-facing string (views, flash messages, status labels, mail subjects and bodies) goes through `__()`; counts use `trans_choice()`. Hosts translate through `lang/*.json`. No lang files are shipped.
+- Mails to submitters are sent to the user model, so `HasLocalePreference` picks their language.
+- Vote and comment controls are hidden when the policy denies them.
+
+### Upgrading
+- Hosts that published the migration before v1.2: publish `feature-voting-moderation-migration` and migrate before turning moderation on. With moderation off the package never reads `published_at`, so nothing breaks until then.
+- Published `index`/`show`/component views keep their old English strings and miss the moderation markers; re-copy them from the package.
+
 ## [1.1.0] - 2026-09-24
 
 ### Added

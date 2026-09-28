@@ -5,6 +5,7 @@ namespace A2ZWeb\FeatureVoting\Services;
 use A2ZWeb\FeatureVoting\Enums\FeatureRequestStatus;
 use A2ZWeb\FeatureVoting\Events\FeatureRequestCommented;
 use A2ZWeb\FeatureVoting\Events\FeatureRequestCreated;
+use A2ZWeb\FeatureVoting\Events\FeatureRequestPublished;
 use A2ZWeb\FeatureVoting\Events\FeatureRequestStatusChanged;
 use A2ZWeb\FeatureVoting\Events\FeatureRequestVoted;
 use A2ZWeb\FeatureVoting\Models\FeatureRequest;
@@ -111,6 +112,26 @@ class FeatureVotingService
         if ($previous !== $status) {
             FeatureRequestStatusChanged::dispatch($request->fresh(), $previous, $status);
         }
+    }
+
+    /**
+     * Approve a request held for moderation and make it public. Fires
+     * FeatureRequestPublished (which emails the submitter) only when the
+     * request was not public yet. Does not authorize: check
+     * `$user->can('publish', $request)` first.
+     */
+    public function publish(FeatureRequest $request): FeatureRequest
+    {
+        if ($request->published_at !== null) {
+            return $request;
+        }
+
+        $request->published_at = now();
+        $request->save();
+
+        FeatureRequestPublished::dispatch($request);
+
+        return $request;
     }
 
     public function isAdmin(Authenticatable $user): bool

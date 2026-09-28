@@ -12,5 +12,6 @@ Route::post('/{featureRequest:slug}/comments', [FeatureRequestController::class,
 
 Route::middleware(config('feature-voting.routes.admin_middleware', []))->group(function (): void {
     Route::patch('/{featureRequest:slug}/admin', [AdminFeatureRequestController::class, 'update'])->name('admin.update');
+    Route::post('/{featureRequest:slug}/admin/publish', [AdminFeatureRequestController::class, 'publish'])->name('admin.publish');
     Route::delete('/{featureRequest:slug}', [AdminFeatureRequestController::class, 'destroy'])->name('admin.destroy');
 });

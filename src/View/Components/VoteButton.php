@@ -20,7 +20,7 @@ class VoteButton extends Component
         return view('feature-voting::components.vote-button', [
             'featureRequest' => $this->request,
             'hasVoted' => $hasVoted,
-            'canVote' => (bool) $user,
+            'canVote' => $user !== null && $user->can('vote', $this->request),
         ]);
     }
 }

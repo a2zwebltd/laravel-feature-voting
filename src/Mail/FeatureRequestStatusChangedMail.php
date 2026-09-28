@@ -24,7 +24,7 @@ class FeatureRequestStatusChangedMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your feature request is now '.$this->currentStatus->label(),
+            subject: __('Your feature request is now :status', ['status' => $this->currentStatus->label()]),
         );
     }
 

@@ -3,8 +3,10 @@
 namespace A2ZWeb\FeatureVoting;
 
 use A2ZWeb\FeatureVoting\Events\FeatureRequestCreated;
+use A2ZWeb\FeatureVoting\Events\FeatureRequestPublished;
 use A2ZWeb\FeatureVoting\Events\FeatureRequestStatusChanged;
 use A2ZWeb\FeatureVoting\Listeners\NotifyAdminOfNewRequest;
+use A2ZWeb\FeatureVoting\Listeners\NotifySubmitterOfPublish;
 use A2ZWeb\FeatureVoting\Listeners\NotifySubmitterOfStatusChange;
 use A2ZWeb\FeatureVoting\Livewire\Board;
 use A2ZWeb\FeatureVoting\Livewire\RequestShow;
@@ -56,6 +58,14 @@ class ServiceProvider extends BaseServiceProvider
             __DIR__.'/../database/migrations/2026_04_22_000000_create_feature_voting_tables.php.stub' => database_path('migrations/'.date('Y_m_d_His').'_create_feature_voting_tables.php'),
         ], 'feature-voting-migrations');
 
+        // v1.2 moderation: adds `published_at` to tables created by the migration above
+        // (and backfills it). Idempotent, so hosts on a fresh install may publish it too.
+        // Stamped one second later so it always sorts after a create migration published
+        // in the same run.
+        $this->publishes([
+            __DIR__.'/../database/migrations/2026_09_28_000000_add_published_at_to_feature_requests_table.php.stub' => database_path('migrations/'.date('Y_m_d_His', time() + 1).'_add_published_at_to_feature_requests_table.php'),
+        ], 'feature-voting-moderation-migration');
+
         $this->publishes([
             __DIR__.'/../resources/views' => resource_path('views/vendor/feature-voting'),
         ], 'feature-voting-views');
@@ -80,6 +90,7 @@ class ServiceProvider extends BaseServiceProvider
     {
         Event::listen(FeatureRequestCreated::class, NotifyAdminOfNewRequest::class);
         Event::listen(FeatureRequestStatusChanged::class, NotifySubmitterOfStatusChange::class);
+        Event::listen(FeatureRequestPublished::class, NotifySubmitterOfPublish::class);
     }
 
     private function registerRoutes(): void

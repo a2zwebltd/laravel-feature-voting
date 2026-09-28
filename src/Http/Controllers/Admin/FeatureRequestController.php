@@ -25,7 +25,16 @@ class FeatureRequestController extends Controller
             $request->input('admin_response') ?: null,
         );
 
-        return back()->with('status', 'Status updated.');
+        return back()->with('status', __('Status updated.'));
+    }
+
+    public function publish(Request $request, FeatureRequest $featureRequest): RedirectResponse
+    {
+        abort_unless($request->user()?->can('publish', $featureRequest), 403);
+
+        $this->service->publish($featureRequest);
+
+        return back()->with('status', __('Request approved. Everyone can see it now.'));
     }
 
     public function destroy(Request $request, FeatureRequest $featureRequest): RedirectResponse
@@ -34,6 +43,6 @@ class FeatureRequestController extends Controller
 
         $featureRequest->delete();
 
-        return redirect()->route('feature-voting.index')->with('status', 'Request removed.');
+        return redirect()->route('feature-voting.index')->with('status', __('Request removed.'));
     }
 }

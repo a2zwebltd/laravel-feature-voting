@@ -37,8 +37,11 @@ Three layers, each opt-in from the one below:
 - ✅ Admin response field on each request + styled admin comment thread.
 - ✅ Email the configured admin on every new submission.
 - ✅ Email the submitter every time the status changes — the "closed loop" that research shows is the #1 retention driver for feedback tools.
+- ✅ Optional moderation: new requests stay private until an admin approves them.
+- ✅ Every user-facing string goes through `__()`: translate the board and the mails from your app's `lang/*.json`.
+- ✅ Mails to users go out in their own locale (`HasLocalePreference`).
 - ✅ Pluggable admin role — the consumer app defines a Gate; no hard-coded `is_admin` column.
-- ✅ Events you can listen to: `FeatureRequestCreated`, `FeatureRequestVoted`, `FeatureRequestCommented`, `FeatureRequestStatusChanged`.
+- ✅ Events you can listen to: `FeatureRequestCreated`, `FeatureRequestVoted`, `FeatureRequestCommented`, `FeatureRequestStatusChanged`, `FeatureRequestPublished`.
 - ✅ Publishable config, migrations, views, and mail templates.
 - ✅ Portable: no assumptions about the User model, theme, or UI library.
 
@@ -69,6 +72,17 @@ php artisan migrate
 
 Publish the migration **once**. Each publish writes a new file stamped with the current time, so publishing again (or running `vendor:publish --all`) creates a duplicate `create_feature_voting_tables` migration that fails with "table already exists". If your app already has one, skip this tag when upgrading.
 
+### Upgrading from v1.0 / v1.1
+
+v1.2 adds a `published_at` column (moderation). Your existing `create_feature_voting_tables` migration stays as it is. Publish the new, separate migration and run it:
+
+```bash
+php artisan vendor:publish --tag=feature-voting-moderation-migration
+php artisan migrate
+```
+
+It adds the column and sets `published_at = created_at` on every existing request, so your board stays exactly as it was. It checks for the column first, so running it on a fresh install (where the create migration already has the column) does nothing. Until you run it, keep moderation off: with moderation off the package never touches the column.
+
 Optionally publish the views if you want to restyle them:
 
 ```bash
@@ -96,12 +110,14 @@ php artisan vendor:publish --tag=feature-voting-views
     'component' => null,        // or a component layout, e.g. 'layouts.app'
 ],
 'livewire' => ['register' => true],
+'moderation' => ['enabled' => env('FEATURE_VOTING_MODERATION', false)],
 ```
 
 `.env`:
 
 ```
 FEATURE_VOTING_ADMIN_EMAIL=admin@yourcompany.com
+FEATURE_VOTING_MODERATION=false
 ```
 
 ### Define who is an admin
@@ -142,6 +158,8 @@ A Blade component layout that renders `{{ $slot }}` (e.g. `<x-layouts.app>`):
 ],
 ```
 
+Namespaced anonymous components work too: with `Blade::anonymousComponentPath(resource_path('views/layouts'), 'layouts')`, set `'component' => 'layouts::app'`.
+
 When `component` is set, `layout` and `section` are ignored. If you published `index.blade.php` / `show.blade.php` before v1.1, update their `@extends(...)` line from the package views, or set `'layout' => 'feature-voting::layouts.component'` alongside `component`.
 
 ### Extra middleware for admin routes
@@ -156,6 +174,42 @@ When `component` is set, `layout` and `section` are ignored. If you published `i
 ```
 
 The policy still checks the admin Gate, so this is an extra layer, not a replacement.
+
+### Moderation
+
+One board shared by many customers can leak a detail someone typed into a title. Turn on moderation and every new request stays private until an admin approves it:
+
+```
+FEATURE_VOTING_MODERATION=true
+```
+
+With moderation on:
+
+- A new request gets `published_at = null`. Its author still sees it on the board and on its page, marked "Waiting for approval — only you can see it". Everybody else gets a 404.
+- Admins see every request. Pending ones carry an **Approve** button (on the card and in the admin panel), next to the status form and **Delete request**.
+- Nobody but an admin can vote on or comment on a pending request, not even its author.
+- The admin mail for a new request says it awaits approval and links to the review page.
+- Approving goes through `FeatureVotingService::publish()`, fires `FeatureRequestPublished` and emails the submitter (`notifications.notify_submitter_on_publish`, default `true`).
+
+With moderation off (the default) new requests get `published_at = now()` and nothing else changes. The package does not read the column at all then, so apps that never ran the v1.2 migration keep working.
+
+### Translations and mail locale
+
+The package ships no lang files. Every string in the views, flash messages, status labels and mail subjects goes through `__()` with the English text as the key, so you translate it in your app's `lang/<locale>.json`:
+
+```json
+{
+    "Feature Requests": "Propozycje funkcji",
+    "Waiting for approval — only you can see it": "Czeka na akceptację — widzisz ją tylko Ty",
+    "Your feature request is now :status": "Twoja propozycja ma teraz status: :status",
+    ":count vote|:count votes": ":count głos|:count głosy|:count głosów",
+    ":count comment|:count comments": ":count komentarz|:count komentarze|:count komentarzy"
+}
+```
+
+Counts use `trans_choice()`. Placeholders (`:title`, `:status`, `:count`) keep word order up to the translator. To list every key, grep the package for `__('` and `trans_choice('`.
+
+Mails to a submitter are sent to the user model (`Mail::to($user)`), so if your User implements `Illuminate\Contracts\Translation\HasLocalePreference`, the status and publish mails go out in that user's language. The admin mail goes to the `admin_email` address in the app locale.
 
 ---
 
@@ -201,6 +255,7 @@ $request = $service->submit($user, 'Add Slack export', 'Would love this');
 $service->toggleVote($user, $request);
 $service->comment($user, $request, 'Same here!');
 $service->updateStatus($admin, $request, FeatureRequestStatus::Planned, 'Targeting Q3');
+$service->publish($request);   // moderation: approve a pending request
 $service->isAdmin($user);
 ```
 
@@ -219,7 +274,7 @@ Event::listen(FeatureRequestCreated::class, function ($event) {
 
 ## Data model
 
-`feature_requests` — `id`, `user_id` (nullable), `title`, `slug` unique, `description`, `status`, `votes_count`, `comments_count`, `admin_response`, `admin_responded_at`, `metadata` (json), timestamps, soft deletes.
+`feature_requests` — `id`, `user_id` (nullable), `title`, `slug` unique, `description`, `status`, `votes_count`, `comments_count`, `admin_response`, `admin_responded_at`, `metadata` (json), `published_at` (nullable, since v1.2), timestamps, soft deletes.
 
 `feature_request_votes` — `id`, `feature_request_id`, `user_id`, timestamps. **Unique `(feature_request_id, user_id)`**.
 
