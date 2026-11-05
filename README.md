@@ -135,7 +135,7 @@ Gate::define('manage-feature-requests', function (User $user) {
 });
 ```
 
-If no gate is registered, the package falls back to comparing `$user->email` to `config('feature-voting.admin_email')`. If neither is set, nobody is an admin (fail-closed).
+If no gate is registered, nobody is an admin (fail-closed). `admin_email` is only the recipient of the new-request notification and never grants admin rights (since 1.3.0).
 
 ### Point the views at your own layout
 

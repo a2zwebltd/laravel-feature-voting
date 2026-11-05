@@ -134,19 +134,15 @@ class FeatureVotingService
         return $request;
     }
 
+    /**
+     * Admin rights come only from the host's Gate. `admin_email` is a notification
+     * address, never an identity: matching it would make any account that gets that
+     * address verified (social login, email change) a moderator.
+     */
     public function isAdmin(Authenticatable $user): bool
     {
         $gate = config('feature-voting.admin_gate', 'manage-feature-requests');
 
-        if (Gate::has($gate) && Gate::forUser($user)->allows($gate)) {
-            return true;
-        }
-
-        $adminEmail = config('feature-voting.admin_email');
-        if ($adminEmail && isset($user->email) && $user->email === $adminEmail) {
-            return true;
-        }
-
-        return false;
+        return Gate::has($gate) && Gate::forUser($user)->allows($gate);
     }
 }

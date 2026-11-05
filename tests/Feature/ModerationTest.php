@@ -7,6 +7,7 @@ use A2ZWeb\FeatureVoting\Models\FeatureRequest;
 use A2ZWeb\FeatureVoting\Services\FeatureVotingService;
 use A2ZWeb\FeatureVoting\Tests\User;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -19,6 +20,7 @@ beforeEach(function () {
     $this->author = User::create(['name' => 'Author', 'email' => 'author@example.com', 'password' => 'x']);
     $this->other = User::create(['name' => 'Other', 'email' => 'other@example.com', 'password' => 'x']);
     $this->admin = User::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'x']);
+    Gate::define('manage-feature-requests', fn (User $user) => $user->is($this->admin));
 });
 
 it('holds a new request for approval', function () {

@@ -2,6 +2,14 @@
 
 All notable changes to `a2zwebltd/laravel-feature-voting` will be documented in this file.
 
+## [1.3.0] - 2026-11-05
+
+### Security
+- `admin_email` no longer grants admin rights. `FeatureVotingService::isAdmin()` used to return true for any user whose email equalled `feature-voting.admin_email`, even when the host's Gate denied them, so an account that got that address verified (social login, email change) could moderate the board. Admin rights now come only from the `admin_gate` Gate; `admin_email` stays the new-request notification recipient.
+
+### Upgrade notes
+- Define the `manage-feature-requests` Gate (or your `admin_gate`) if you relied on `admin_email` alone; without it nobody is an admin.
+
 ## [1.2.0] - 2026-09-28
 
 ### Added

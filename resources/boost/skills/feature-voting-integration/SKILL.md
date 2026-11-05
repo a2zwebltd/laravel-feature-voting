@@ -8,7 +8,7 @@ description: Integrate and extend a2zwebltd/laravel-feature-voting (feature requ
 ## When to use this skill
 
 - Installing the package or wiring it into a host layout.
-- Deciding who is an admin (`manage-feature-requests` Gate, `admin_email`).
+- Deciding who is an admin (`manage-feature-requests` Gate).
 - Writing code that creates requests, votes, comments or changes status.
 - Reacting to package events (Slack pings, comment notifications).
 - Adding host routes next to the package routes, overriding views, styling with Tailwind.
@@ -30,13 +30,9 @@ description: Integrate and extend a2zwebltd/laravel-feature-voting (feature requ
 
 ## API & config reference
 
-### Admin check: Gate + `admin_email` fallback
+### Admin check: Gate only
 
-`FeatureVotingService::isAdmin(Authenticatable $user): bool` returns true when:
-- a Gate named `config('feature-voting.admin_gate')` (default `manage-feature-requests`) is defined **and** allows the user, **or**
-- `$user->email === config('feature-voting.admin_email')` (env `FEATURE_VOTING_ADMIN_EMAIL`).
-
-Both are checked: the email fallback still applies when the Gate exists but denies. Neither configured means nobody is admin (fail closed). The policy (`FeatureRequestPolicy`: `update`, `delete`, `changeStatus`, `replyAsAdmin`) delegates to `isAdmin()`.
+`FeatureVotingService::isAdmin(Authenticatable $user): bool` returns true only when a Gate named `config('feature-voting.admin_gate')` (default `manage-feature-requests`) is defined **and** allows the user. No Gate means nobody is admin (fail closed). `admin_email` never grants admin rights (it did before 1.3.0); don't base the Gate on an email match either, base it on a role or flag. The policy (`FeatureRequestPolicy`: `update`, `delete`, `changeStatus`, `replyAsAdmin`) delegates to `isAdmin()`.
 
 ```php
 use App\Models\User;

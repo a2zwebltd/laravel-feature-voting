@@ -16,14 +16,19 @@ it('recognises admin via registered gate', function () {
     expect($service->isAdmin($normal))->toBeFalse();
 });
 
-it('falls back to admin_email config when no gate is defined', function () {
+it('never grants admin rights from admin_email when no gate is defined', function () {
     config()->set('feature-voting.admin_email', 'admin@example.com');
 
-    $admin = User::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'x']);
-    $normal = User::create(['name' => 'N', 'email' => 'n@example.com', 'password' => 'x']);
+    $user = User::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'x']);
 
-    $service = app(FeatureVotingService::class);
+    expect(app(FeatureVotingService::class)->isAdmin($user))->toBeFalse();
+});
 
-    expect($service->isAdmin($admin))->toBeTrue();
-    expect($service->isAdmin($normal))->toBeFalse();
+it('does not let admin_email override a gate that denies', function () {
+    config()->set('feature-voting.admin_email', 'admin@example.com');
+    Gate::define('manage-feature-requests', fn (User $user) => false);
+
+    $user = User::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'x']);
+
+    expect(app(FeatureVotingService::class)->isAdmin($user))->toBeFalse();
 });

@@ -18,9 +18,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | The package delegates the "is this user an admin?" decision to a Gate
-    | the consumer app defines. If no Gate with this name is registered, the
-    | optional `admin_email` fallback is used (matches user->email). If both
-    | are absent, the package fails closed — nobody is an admin.
+    | the consumer app defines. Without that Gate nobody is an admin (fail
+    | closed). `admin_email` only receives the new-request notification; it
+    | never grants admin rights.
     */
     'admin_gate' => 'manage-feature-requests',
     'admin_email' => env('FEATURE_VOTING_ADMIN_EMAIL'),
